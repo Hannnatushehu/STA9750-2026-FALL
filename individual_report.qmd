@@ -1,0 +1,745 @@
+---
+title: "Consumer Credit and Oil Price Changes: A 2022–2026 Analysis"
+author: "Hannatu Shehu"
+format:
+  html:
+    toc: true
+    toc-location: left
+    code-fold: true
+    fig-align: center
+---
+
+## Executive Summary
+
+This report examines the relationship between crude
+oil prices and consumer credit balances in the United
+States from January 2022 through October 2026, with
+particular attention to the March 2026 oil price spike.
+
+Using 58 monthly observations obtained from Federal
+Reserve Economic Data (FRED), the analysis applies
+time-series visualizations, Pearson correlation, and
+a before-and-after growth comparison to evaluate
+consumer borrowing patterns.
+
+The results reveal a moderate negative correlation
+of approximately -0.467 between the original values
+and a near-zero correlation of 0.0055 between monthly
+percentage changes. Additionally, compound monthly
+consumer credit growth decreased slightly from 0.36%
+before the oil price spike to 0.32% after its onset.
+
+Although outstanding consumer credit balances
+continued to increase, the findings do not provide
+strong evidence that rising oil prices accelerated
+consumer credit growth. These results highlight the
+importance of considering broader economic conditions
+when evaluating consumer financial behavior.
+
+## Introduction and Motivation
+
+The sharp increase in crude oil prices in 2026 raised
+concerns about its potential impact on consumer spending
+and household financial behavior in the United States.
+Rising oil prices can increase transportation costs and
+everyday living expenses, potentially placing additional
+financial pressure on households.
+
+As part of the Crude Awakening group project, this
+individual report examines whether rising oil prices
+were associated with increases in consumer credit
+balances.
+
+The analysis covers January 2022 through October 2026,
+allowing for historical comparisons and an examination
+of consumer credit trends before and after the 2026
+oil price spike.
+
+## Specific Research Question
+
+**Did consumer credit balances increase as oil prices rose?**
+
+This question supports the overarching group research
+question by examining changes in outstanding credit
+balances as a potential consumer response to rising
+oil prices.
+
+The objective is to determine whether changes in crude
+oil prices were associated with changes in outstanding
+consumer credit balances using historical trends,
+monthly percentage changes, and correlation analysis.
+
+## Data Sources
+
+This analysis uses two publicly available monthly datasets
+ obtained through Federal Reserve Economic Data (FRED).
+
+### West Texas Intermediate (WTI) Crude Oil Prices
+
+- Original provider: U.S. Energy Information Administration (EIA)
+- FRED Series ID: MCOILWTICO
+- Frequency: Monthly
+- Unit: U.S. dollars per barrel
+- Study period: January 2022 to October 2026
+- [Source](https://fred.stlouisfed.org/series/MCOILWTICO)
+
+This dataset measures crude oil prices and allows us to
+identify historical price fluctuations, including the
+significant increases in 2022 and 2026.
+
+### Consumer Credit Balances
+
+- Original provider: Federal Reserve Board
+- FRED Series ID: CCLACBM027SBOG
+- Frequency: Monthly
+- Seasonal adjustment: Seasonally adjusted
+- Unit: Billions of U.S. dollars
+- Study period: January 2022 to October 2026
+- [Source](https://fred.stlouisfed.org/series/CCLACBM027SBOG)
+
+This dataset measures outstanding credit card and other
+revolving consumer loan balances at commercial banks.
+It provides insight into consumer borrowing trends
+over time.
+
+## Data Quality and SWOT Analysis
+
+### Strengths
+
+- Both datasets come from reliable government institutions
+  and are publicly accessible and reproducible.
+- Monthly observations allow consistent historical
+  comparisons between oil prices and credit balances.
+
+### Weaknesses
+
+- Crude oil prices do not directly measure the fuel
+  prices consumers pay.
+- Outstanding credit balances do not measure actual
+  credit card transactions or individual spending behavior.
+
+### Opportunities
+
+- Compare consumer borrowing patterns during different
+  periods of rising and falling oil prices.
+- Explore whether consumer credit responds to oil price
+  changes immediately or after a time delay.
+
+### Threats
+
+- Inflation, interest rates, income, and employment
+  may independently influence consumer credit balances.
+- National aggregates may conceal differences across
+  income groups and geographical regions.
+- Correlation does not establish causation.
+
+
+## Data Acquisition and Cleaning
+
+### Loading Required Packages
+
+The tidyverse and lubridate packages are used for data
+import, cleaning, manipulation, date formatting, and
+visualization.
+
+```{r}
+#| message: false
+#| warning: false
+
+library(tidyverse)
+library(lubridate)
+```
+
+### Importing the Datasets
+
+Both datasets are imported directly from FRED using
+their respective series IDs. This makes the analysis
+reproducible without requiring manually downloaded files.
+
+```{r}
+credit <- read_csv(
+  "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CCLACBM027SBOG",
+  show_col_types = FALSE
+)
+
+oil_monthly_raw <- read_csv(
+  "https://fred.stlouisfed.org/graph/fredgraph.csv?id=MCOILWTICO",
+  show_col_types = FALSE
+)
+```
+
+### Data Cleaning and Preparation
+
+Both datasets are filtered to cover January 2022 through
+October 2026. Column names are standardized to make the
+datasets easier to interpret and merge.
+
+```{r}
+credit_clean_2022 <- credit %>%
+  rename(
+    date = observation_date,
+    credit_balance = CCLACBM027SBOG
+  ) %>%
+  filter(
+    date >= as.Date("2022-01-01"),
+    date < as.Date("2026-11-01")
+  ) %>%
+  arrange(date)
+
+oil_monthly_2022 <- oil_monthly_raw %>%
+  rename(
+    date = observation_date,
+    avg_oil_price = MCOILWTICO
+  ) %>%
+  filter(
+    date >= as.Date("2022-01-01"),
+    date < as.Date("2026-11-01")
+  ) %>%
+  arrange(date)
+```
+
+### Merging and Validating the Data
+
+The datasets are merged using an inner join based on
+their monthly observation dates. This ensures that
+only months appearing in both datasets are retained.
+
+```{r}
+combined_data_2022 <- credit_clean_2022 %>%
+  inner_join(oil_monthly_2022, by = "date") %>%
+  arrange(date)
+
+head(combined_data_2022)
+
+dim(combined_data_2022)
+
+colSums(is.na(combined_data_2022))
+
+range(combined_data_2022$date)
+```
+
+The original merged dataset contained 58 monthly
+observations and three variables: date, consumer
+credit balance, and average monthly oil price.
+No missing values were identified in the original
+merged dataset.
+
+
+### Analytical Methodology
+
+The analysis follows a quantitative approach using
+historical monthly time-series data. The study period
+begins in January 2022 to provide a broader historical
+perspective rather than focusing exclusively on the
+2026 oil price increase.
+
+Including earlier years allows for comparisons across
+different economic conditions and periods of both
+rising and declining oil prices. This helps distinguish
+existing consumer borrowing trends from changes that
+may have occurred during the 2026 oil price spike.
+
+Monthly data were selected because consumer credit
+balances are reported monthly. Using monthly oil
+prices ensures that both variables are measured at
+a consistent frequency and can be compared without
+additional aggregation.
+
+The analysis uses three complementary methods.
+First, time-series visualizations are used to identify
+historical trends and potential similarities between
+oil prices and consumer credit balances.
+
+Second, Pearson correlation is calculated using both
+the original values and monthly percentage changes.
+Comparing the original values provides an overview
+of their historical relationship, while percentage
+changes help reduce the influence of differences
+in measurement units and long-term trends.
+
+Third, a before-and-after comparison examines whether
+consumer credit growth accelerated following the
+March 2026 oil price spike.
+
+Using multiple analytical methods provides a more
+comprehensive assessment than relying on a single
+correlation coefficient.
+
+### Data Validation and Reproducibility
+
+Data validation was performed after merging the two
+datasets to identify missing values and confirm the
+number of observations and the date range.
+
+Consistent date formatting and chronological ordering
+are particularly important because monthly percentage
+changes depend on the correct sequence of observations.
+
+The original merged dataset contained no missing
+values, so imputation was not necessary.
+
+All data acquisition, transformation, statistical
+calculations, and visualizations are performed using
+R. The analysis is designed to be reproducible by
+retrieving the original datasets directly from FRED
+rather than relying on manually edited spreadsheets.
+
+However, because FRED may revise historical
+observations, future executions of the code could
+produce slightly different numerical results.
+
+## Exploratory Data Analysis
+
+### Historical Trends in Oil Prices and Consumer Credit
+
+To examine the relationship between oil prices and
+consumer credit balances, we first visualize both
+variables over the study period.
+
+Separate panels are used because oil prices and
+consumer credit balances have different units of
+measurement.
+
+```{r}
+#| label: fig-credit-oil
+#| fig-cap: "Monthly oil prices and consumer credit balances, 2022–2026."
+#| fig-width: 9
+#| fig-height: 7
+
+comparison_graph_2022 <- combined_data_2022 %>%
+  select(date, avg_oil_price, credit_balance) %>%
+  pivot_longer(
+    cols = c(avg_oil_price, credit_balance),
+    names_to = "variable",
+    values_to = "value"
+  ) %>%
+  mutate(
+    variable = recode(
+      variable,
+      avg_oil_price = "Oil Price ($/barrel)",
+      credit_balance = "Consumer Credit ($ billions)"
+    ),
+    variable = factor(
+      variable,
+      levels = c(
+        "Oil Price ($/barrel)",
+        "Consumer Credit ($ billions)"
+      )
+    )
+  ) %>%
+  ggplot(aes(x = date, y = value)) +
+  geom_line(
+    color = "steelblue",
+    linewidth = 1.5
+  ) +
+  facet_wrap(
+    ~variable,
+    ncol = 1,
+    scales = "free_y"
+  ) +
+  labs(
+    x = NULL,
+    y = NULL,
+    caption = "Source: FRED"
+  ) +
+  theme_minimal(base_size = 16) +
+  theme(
+    strip.text = element_text(
+      size = 17,
+      face = "bold"
+    ),
+    axis.text = element_text(size = 13),
+    plot.caption = element_text(size = 11)
+  ) +
+  scale_x_date(
+    date_labels = "%Y",
+    date_breaks = "1 year"
+  )
+
+comparison_graph_2022
+```
+
+### Interpretation of Historical Trends
+
+The visualization shows that crude oil prices
+fluctuated considerably throughout the study period.
+Oil prices generally declined between 2022 and 2025
+before increasing sharply in March 2026.
+
+In contrast, consumer credit balances generally
+increased from approximately $813 billion in January
+2022 to $1.10 trillion in October 2026.
+
+Consumer credit balances were already increasing
+before the March 2026 oil price spike. This suggests
+that rising oil prices alone may not explain the
+observed increase in consumer credit balances.
+
+Although the visualization provides useful insights
+into historical trends, further statistical analysis
+is necessary to evaluate the strength of the
+relationship between the two variables.
+
+## Statistical Analysis
+
+### Calculating Monthly Percentage Changes
+
+To examine whether changes in oil prices were
+associated with changes in consumer credit balances,
+monthly percentage changes were calculated for both
+variables.
+
+```{r}
+analysis_data_2022 <- combined_data_2022 %>%
+  arrange(date) %>%
+  mutate(
+    oil_change_pct =
+      100 * (avg_oil_price / lag(avg_oil_price) - 1),
+    credit_change_pct =
+      100 * (credit_balance / lag(credit_balance) - 1)
+  )
+
+head(analysis_data_2022)
+```
+
+The first observation contains missing percentage
+change values because there is no preceding month
+within the study period for comparison. This is
+expected and is not a data quality issue.
+
+### Correlation Analysis
+
+Pearson correlation is used to measure the strength
+and direction of the linear relationship between
+oil prices and consumer credit balances.
+
+Two correlations are calculated: one using the
+original values and another using monthly percentage
+changes.
+
+```{r}
+cor_levels <- cor(
+  combined_data_2022$avg_oil_price,
+  combined_data_2022$credit_balance,
+  use = "complete.obs"
+)
+
+cor_changes <- cor(
+  analysis_data_2022$oil_change_pct,
+  analysis_data_2022$credit_change_pct,
+  use = "complete.obs"
+)
+
+correlation_results <- tibble(
+  Comparison = c(
+    "Original Values",
+    "Monthly Percentage Changes"
+  ),
+  Correlation = c(cor_levels, cor_changes)
+)
+
+knitr::kable(
+  correlation_results,
+  digits = 4,
+  caption = "Pearson Correlation Results"
+)
+```
+
+The correlation between the original values is
+`r round(cor_levels, 4)`, while the correlation
+between monthly percentage changes is
+`r round(cor_changes, 4)`.
+
+The original analysis indicated a moderate negative
+correlation between oil prices and consumer credit
+balances. However, the correlation between monthly
+percentage changes was approximately zero.
+
+This suggests that monthly increases in oil prices
+were not consistently associated with monthly
+increases in consumer credit balances during the
+study period.
+
+### Visualizing Monthly Percentage Changes
+
+A scatter plot with a fitted linear regression line
+is used to visualize the relationship between
+monthly oil price changes and monthly consumer
+credit changes.
+
+```{r}
+#| label: fig-monthly-correlation
+#| fig-cap: "Relationship between monthly oil price and consumer credit changes."
+#| fig-width: 9
+#| fig-height: 6
+#| message: false
+
+scatter_graph_2022 <- analysis_data_2022 %>%
+  drop_na(oil_change_pct, credit_change_pct) %>%
+  ggplot(
+    aes(
+      x = oil_change_pct,
+      y = credit_change_pct
+    )
+  ) +
+  geom_point(
+    color = "steelblue",
+    size = 3
+  ) +
+  geom_smooth(
+    method = "lm",
+    se = FALSE,
+    color = "darkorange",
+    linewidth = 1.2
+  ) +
+  labs(
+    x = "Monthly Oil Price Change (%)",
+    y = "Monthly Credit Change (%)",
+    caption = "Source: FRED"
+  ) +
+  theme_minimal(base_size = 15) +
+  theme(
+    axis.title = element_text(size = 14),
+    axis.text = element_text(size = 12),
+    plot.caption = element_text(size = 11)
+  )
+
+scatter_graph_2022
+```
+
+### Interpretation of the Scatter Plot
+
+The scatter plot shows that monthly changes in
+consumer credit balances are dispersed across
+different levels of oil price changes.
+
+The nearly horizontal regression line indicates
+that there is little evidence of a contemporaneous
+linear relationship between the two variables.
+
+This finding is consistent with the near-zero
+correlation obtained from the monthly percentage
+changes. However, it does not rule out delayed
+effects, nonlinear relationships, or the influence
+of other economic factors.
+### Discussion of Correlation Results
+
+
+The difference between the two correlation coefficients
+highlights the importance of examining both original
+values and monthly percentage changes when analyzing
+economic time-series data.
+
+The negative correlation between the original values
+may partly reflect differences in their long-term
+trends. While consumer credit balances generally
+increased throughout the study period, crude oil
+prices experienced several periods of decline.
+These contrasting trends may contribute to the
+observed negative correlation without necessarily
+indicating a direct economic relationship.
+
+Calculating monthly percentage changes helps reduce
+the influence of these long-term trends by focusing
+on short-term movements in both variables. After
+excluding the first observation, 57 monthly
+comparisons were available for this analysis.
+
+The near-zero correlation indicates that the
+direction and magnitude of monthly oil price
+changes were not consistently associated with
+monthly changes in consumer credit balances.
+
+However, Pearson correlation measures only linear
+relationships. Consumers may respond to rising
+energy costs gradually rather than immediately.
+Therefore, the results should be interpreted as
+limited evidence of a short-term linear relationship
+rather than proof that oil prices have no influence
+on consumer borrowing.
+
+## Before-and-After Analysis of the 2026 Oil Price Spike
+
+To further investigate whether rising oil prices
+influenced consumer borrowing, consumer credit growth
+is compared across two periods:
+
+- Before the oil price spike: September 2025 to February 2026.
+- After the onset of the oil price spike: March 2026 to October 2026.
+
+The compound monthly growth rate is calculated to
+account for the different lengths of the two periods.
+
+```{r}
+before_spike <- combined_data_2022 %>%
+  filter(
+    date >= as.Date("2025-09-01"),
+    date <= as.Date("2026-02-01")
+  )
+
+after_spike <- combined_data_2022 %>%
+  filter(
+    date >= as.Date("2026-03-01"),
+    date <= as.Date("2026-10-01")
+  )
+
+before_growth <- (
+  (last(before_spike$credit_balance) /
+   first(before_spike$credit_balance)) ^
+  (1 / (nrow(before_spike) - 1)) - 1
+) * 100
+
+after_growth <- (
+  (last(after_spike$credit_balance) /
+   first(after_spike$credit_balance)) ^
+  (1 / (nrow(after_spike) - 1)) - 1
+) * 100
+
+growth_comparison <- tibble(
+  Period = c(
+    "Before Oil Price Spike",
+    "After Onset of Oil Price Spike"
+  ),
+ `Monthly Growth (%)` = c(
+    before_growth,
+    after_growth
+  )
+)
+
+knitr::kable(
+  growth_comparison,
+  digits = 2,
+  caption = "Compound Monthly Consumer Credit Growth"
+)
+```
+
+### Interpretation
+
+Before the oil price spike, consumer credit balances
+grew at a compound monthly rate of approximately
+`r round(before_growth, 2)`%.
+
+After the onset of the oil price spike, consumer
+credit balances grew at approximately
+`r round(after_growth, 2)`% per month.
+
+The results indicate that consumer credit balances
+continued to increase after oil prices rose.
+However, the monthly growth rate did not accelerate
+in this analysis.
+
+This suggests that the increase in consumer credit
+balances may reflect an existing borrowing trend
+rather than a direct response to rising oil prices.
+
+This comparison is descriptive and excludes the
+February-to-March transition from the growth rate
+calculations. It does not establish a causal
+relationship.
+
+## Key Findings
+
+The analysis produced four major findings:
+
+1. Consumer credit balances generally increased
+   between January 2022 and October 2026, despite
+   considerable fluctuations in crude oil prices.
+
+2. The correlation between oil prices and consumer
+   credit balances indicated a moderate negative
+   relationship in this analysis.
+
+3. The correlation between monthly percentage
+   changes was approximately zero, indicating
+   little evidence of a contemporaneous linear
+   relationship.
+
+4. Consumer credit balances continued to increase
+   after the March 2026 oil price spike, but their
+   compound monthly growth rate was slightly lower
+   than before the spike.
+
+Together, these findings suggest that consumer
+credit growth was not strongly associated with
+monthly increases in crude oil prices.
+
+## Limitations
+
+Although this analysis provides useful insights,
+several limitations should be considered.
+
+- Outstanding consumer credit balances do not
+  directly measure credit card transactions or
+  consumer spending.
+
+- National-level data may conceal differences
+  in borrowing behavior across households,
+  income groups, and geographical regions.
+
+- Other economic factors, such as inflation,
+  interest rates, employment, and household
+  income, were not controlled for in this analysis.
+
+- Oil prices and consumer credit balances are
+  measured in nominal rather than inflation-adjusted
+  dollars.
+
+- The relatively short observation period following
+  the 2026 oil price spike limits the ability to
+  evaluate long-term effects.
+
+- The analysis focuses on contemporaneous
+  relationships and does not examine potential
+  delayed effects.
+
+Future research could incorporate additional
+economic variables, inflation-adjusted data,
+and lagged regression models to better understand
+the relationship between energy prices and
+consumer borrowing.
+
+## Conclusion
+
+This study examined whether rising crude oil prices
+were associated with increases in consumer credit
+balances in the United States between January 2022
+and October 2026.
+
+Although consumer credit balances increased after
+the 2026 oil price spike, the statistical analysis
+did not identify a meaningful contemporaneous
+linear relationship between monthly oil price
+changes and monthly consumer credit changes.
+
+Furthermore, consumer credit balances were already
+increasing before the oil price spike, and their
+monthly growth rate did not accelerate afterward.
+
+Therefore, the findings do not provide strong
+evidence that rising crude oil prices were a major
+driver of consumer credit growth during the
+study period.
+
+These results contribute to the broader Crude
+Awakening project by suggesting that consumer
+borrowing patterns may be influenced by economic
+factors beyond changes in energy prices.
+
+## References
+
+- U.S. Energy Information Administration.
+  Crude Oil Prices: West Texas Intermediate (WTI)
+  - Cushing, Oklahoma [MCOILWTICO].
+  Federal Reserve Economic Data (FRED).
+  https://fred.stlouisfed.org/series/MCOILWTICO
+
+- Board of Governors of the Federal Reserve System.
+  Consumer Loans: Credit Cards and Other Revolving
+  Plans, All Commercial Banks [CCLACBM027SBOG].
+  Federal Reserve Economic Data (FRED).
+  https://fred.stlouisfed.org/series/CCLACBM027SBOG
+
+- Wickham, H., et al. (2019).
+  Welcome to the tidyverse.
+  Journal of Open Source Software, 4(43), 1686.
+  https://doi.org/10.21105/joss.01686
